@@ -1,0 +1,72 @@
+
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Configure Project Viewer Tab</title>
+  https://res.cdn.office.net/teams-js/2.20.0/js/MicrosoftTeams.min.js
+  <style>
+    body { font-family: Segoe UI, Arial, sans-serif; padding: 16px; }
+    label, input { display:block; margin-bottom:8px; }
+    #saveBtn { margin-top:12px; }
+  </style>
+</head>
+<body>
+  <label for="projectId">Project GUID</label>
+  <input id="projectId" type="text" placeholder="e.g., 264902f8-c5aa-4a27-9f7e-9dafbed8b716" />
+  <button id="saveBtn">Save and Open Project</button>
+
+  <script>
+    const orgHost = 'org31ffbf25.crm.dynamics.com';
+    const appId   = '6e7c0123-a4c7-f011-bbd2-6045bd05bb63';
+    const entity  = 'msdyn_project';
+
+    function buildTargetUrl(guid) {
+      const id = encodeURIComponent(guid);
+      return `https://${orgHost}/main.aspx?appid=${appId}&pagetype=entityrecord&etn=${entity}&id=${id}`;
+    }
+
+    microsoftTeams.app.initialize().then(() => {
+      microsoftTeams.app.getContext().then(ctx => {
+        const prefill = (ctx && ctx.page && ctx.page.entityId) || (ctx && ctx.entityId);
+        if (prefill) document.getElementById('projectId').value = prefill;
+        setValidity();
+      });
+
+      const input = document.getElementById('projectId');
+      function setValidity() {
+        const hasGuid = !!(input.value || '').trim();
+        microsoftTeams.pages.config.setValidityState(hasGuid);
+      }
+      input.addEventListener('input', setValidity);
+      setValidity();
+
+      microsoftTeams.pages.config.registerOnSaveHandler((saveEvent) => {
+        const guid = input.value.trim();
+        if (!guid) {
+          saveEvent.notifyFailure('Missing GUID');
+          return;
+        }
+
+        const targetUrl = buildTargetUrl(guid);
+        const config = {
+          contentUrl: targetUrl,
+          websiteUrl: targetUrl,
+          entityId: guid,
+          suggestedDisplayName: 'Project Viewer'
+        };
+
+        microsoftTeams.pages.config.setConfig(config)
+          .then(() => saveEvent.notifySuccess())
+          .catch(err => saveEvent.notifyFailure(err?.message || 'Configuration failed'));
+      });
+
+      document.getElementById('saveBtn').addEventListener('click', () => {
+        const guid = input.value.trim();
+        if (!guid) { alert('Please enter the Project GUID.'); return; }
+        window.location.href = buildTargetUrl(guid);
+      });
+    });
+  </script>
+</body>
+</html>
